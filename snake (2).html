@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>НеоЗмейка</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{font-family:"Segoe UI",system-ui,sans-serif;color:#fff;overflow:hidden;
+  background:linear-gradient(160deg,var(--bg1),var(--bg2));transition:background .5s}
+
+body[data-theme="city"]{--bg1:#04081c;--bg2:#101a4a;--acc:#00e5ff;--acc2:#ff2d95;--panel:rgba(10,18,50,.72);--btnText:#04222b}
+body[data-theme="gta"]{--bg1:#1c0533;--bg2:#54104f;--acc:#ff7a1a;--acc2:#ff2d95;--panel:rgba(40,8,60,.75);--btnText:#2a0d00}
+body[data-theme="smesh"]{--bg1:#9fd4f0;--bg2:#7cc257;--acc:#1e7a34;--acc2:#f2b21b;--panel:rgba(18,52,26,.82);--btnText:#eafff0}
+body[data-theme="gd"]{--bg1:#060114;--bg2:#1b0850;--acc:#7dff00;--acc2:#00b7ff;--panel:rgba(15,4,40,.8);--btnText:#0a2400}
+
+#boys{position:fixed;bottom:0;left:0;right:0;height:120px;pointer-events:none;z-index:1;display:flex;justify-content:space-around;align-items:flex-end;opacity:.92}
+#boys svg{width:60px;height:104px;animation:bob 2.6s ease-in-out infinite}
+#boys svg:nth-child(2){animation-delay:.4s}
+#boys svg:nth-child(3){animation-delay:.8s}
+#boys svg:nth-child(4){animation-delay:1.2s}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+
+#menu{height:100%;overflow-y:auto;display:flex;flex-direction:column;align-items:center;gap:12px;padding:20px 14px 130px;position:relative;z-index:2}
+.title{font-size:clamp(40px,9vw,64px);font-weight:900;letter-spacing:2px;text-shadow:0 0 18px var(--acc),0 0 46px var(--acc2)}
+.title span{color:var(--acc)}
+.subtitle{opacity:.85;font-size:14px;margin-top:-8px}
+.sec{font-size:12px;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:var(--acc);opacity:.9;margin-top:4px}
+.grid{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.card{width:150px;padding:12px;border-radius:14px;background:var(--panel);border:2px solid rgba(255,255,255,.15);cursor:pointer;text-align:center;backdrop-filter:blur(8px);transition:.2s;user-select:none}
+.card.active{border-color:var(--acc);box-shadow:0 0 18px var(--acc)}
+.card .sw{height:26px;border-radius:8px;margin-bottom:8px}
+.card b{display:block;font-size:15px}
+.card small{opacity:.75;font-size:11px}
+.levels{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.lvl{width:66px;padding:9px 0;border-radius:10px;background:var(--panel);border:1px solid rgba(255,255,255,.25);color:#fff;font-weight:800;cursor:pointer;font-size:14px}
+.lvl.active{border-color:var(--acc);color:var(--acc);box-shadow:0 0 10px var(--acc)}
+.lvl.locked{opacity:.3;cursor:not-allowed}
+.record{font-size:14px;opacity:.9}
+.play{margin-top:6px;padding:14px 52px;font-size:20px;font-weight:900;letter-spacing:1px;border:none;border-radius:999px;background:linear-gradient(90deg,var(--acc),var(--acc2));color:var(--btnText);cursor:pointer;box-shadow:0 0 26px var(--acc);transition:transform .15s}
+.play:active{transform:scale(.95)}
+.ghost{padding:10px 26px;border-radius:999px;border:1px solid rgba(255,255,255,.4);background:transparent;color:#fff;font-weight:700;cursor:pointer}
+
+#game{display:none;height:100%;flex-direction:column;align-items:center;padding:10px;gap:8px;position:relative;z-index:2}
+.hud{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center}
+.chip{padding:6px 12px;border-radius:999px;background:var(--panel);border:1px solid rgba(255,255,255,.18);font-size:13px;font-weight:700;backdrop-filter:blur(6px)}
+.chip b{color:var(--acc)}
+button.chip{cursor:pointer;color:#fff}
+#wrap{position:relative}
+canvas{display:block;border-radius:14px;box-shadow:0 0 30px rgba(0,0,0,.5);touch-action:none}
+#toast{min-height:20px;font-weight:700;color:var(--acc);text-align:center;transition:opacity .4s;opacity:0}
+.pad{display:grid;grid-template-columns:repeat(3,58px);grid-template-rows:repeat(2,46px);gap:6px;margin-top:2px}
+.pad button{border:none;border-radius:12px;background:var(--panel);color:#fff;font-size:18px;cursor:pointer;backdrop-filter:blur(6px);touch-action:none}
+.pad .blank{visibility:hidden}
+.overlay{position:absolute;inset:0;background:rgba(0,0,0,.65);backdrop-filter:blur(5px);border-radius:14px;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:20px}
+.overlay.show{display:flex}
+.ov-title{font-size:30px;font-weight:900;text-shadow:0 0 14px var(--acc)}
+#overStats{font-size:15px;line-height:1.6}
+#newRec{color:var(--acc);font-weight:900;display:none}
+@media(max-height:720px){#boys{display:none}#menu{padding-bottom:20px}}
+</style>
+</head>
+<body data-theme="city">
+
+<div id="boys">
+<svg viewBox="0 0 60 110"><circle cx="30" cy="20" r="13" fill="#ffd9b3"/><path d="M17 18a13 13 0 0 1 26 0q-4-7-13-7t-13 7z" fill="#4a2e1a"/><circle cx="25" cy="20" r="2" fill="#222"/><circle cx="35" cy="20" r="2" fill="#222"/><path d="M26 26q4 3 8 0" stroke="#222" fill="none" stroke-width="1.6"/><rect x="18" y="33" width="24" height="32" rx="8" fill="#ff5252"/><rect x="13" y="36" width="6" height="18" rx="3" fill="#ff5252"/><rect x="41" y="36" width="6" height="18" rx="3" fill="#ff5252"/><rect x="20" y="64" width="8" height="34" rx="4" fill="#2a4a8a"/><rect x="32" y="64" width="8" height="34" rx="4" fill="#2a4a8a"/><rect x="18" y="96" width="11" height="6" rx="3" fill="#333"/><rect x="31" y="96" width="11" height="6" rx="3" fill="#333"/></svg>
+<svg viewBox="0 0 60 110"><circle cx="30" cy="20" r="13" fill="#f3c69a"/><path d="M17 16a13 13 0 0 1 26 2q-6-9-13-9t-13 7z" fill="#222"/><circle cx="25" cy="21" r="2" fill="#222"/><circle cx="35" cy="21" r="2" fill="#222"/><path d="M26 27q4 3 8 0" stroke="#222" fill="none" stroke-width="1.6"/><rect x="18" y="33" width="24" height="32" rx="8" fill="#29b6f6"/><rect x="13" y="36" width="6" height="18" rx="3" fill="#29b6f6"/><rect x="41" y="36" width="6" height="18" rx="3" fill="#29b6f6"/><rect x="20" y="64" width="8" height="34" rx="4" fill="#37474f"/><rect x="32" y="64" width="8" height="34" rx="4" fill="#37474f"/><rect x="18" y="96" width="11" height="6" rx="3" fill="#333"/><rect x="31" y="96" width="11" height="6" rx="3" fill="#333"/></svg>
+<svg viewBox="0 0 60 110"><circle cx="30" cy="20" r="13" fill="#c98850"/><path d="M17 17a13 13 0 0 1 26 0q-5-6-13-6t-13 6z" fill="#5d2f0a"/><circle cx="25" cy="20" r="2" fill="#222"/><circle cx="35" cy="20" r="2" fill="#222"/><path d="M25 26q5 4 10 0" stroke="#222" fill="none" stroke-width="1.6"/><rect x="18" y="33" width="24" height="32" rx="8" fill="#7cb342"/><rect x="13" y="36" width="6" height="18" rx="3" fill="#7cb342"/><rect x="41" y="36" width="6" height="18" rx="3" fill="#7cb342"/><rect x="20" y="64" width="8" height="34" rx="4" fill="#5d4037"/><rect x="32" y="64" width="8" height="34" rx="4" fill="#5d4037"/><rect x="18" y="96" width="11" height="6" rx="3" fill="#333"/><rect x="31" y="96" width="11" height="6" rx="3" fill="#333"/></svg>
+<svg viewBox="0 0 60 110"><circle cx="30" cy="20" r="13" fill="#ffe0bd"/><path d="M17 19a13 13 0 0 1 26 0q-4-8-13-8t-13 8z" fill="#8d6e63"/><circle cx="25" cy="20" r="2" fill="#222"/><circle cx="35" cy="20" r="2" fill="#222"/><path d="M26 26q4 3 8 0" stroke="#222" fill="none" stroke-width="1.6"/><rect x="18" y="33" width="24" height="32" rx="8" fill="#fdd835"/><rect x="13" y="36" width="6" height="18" rx="3" fill="#fdd835"/><rect x="41" y="36" width="6" height="18" rx="3" fill="#fdd835"/><rect x="20" y="64" width="8" height="34" rx="4" fill="#1a237e"/><rect x="32" y="64" width="8" height="34" rx="4" fill="#1a237e"/><rect x="18" y="96" width="11" height="6" rx="3" fill="#333"/><rect x="31" y="96" width="11" height="6" rx="3" fill="#333"/></svg>
+</div>
+
+<div id="menu">
+  <div class="title">Нео<span>ЗМЕЙКА</span></div>
+  <div class="subtitle">собирай яблоки, лови бонусы, выживай как можно дольше</div>
+
+  <div class="sec">Биом</div>
+  <div class="grid" id="themes">
+    <div class="card" data-theme="city"><div class="sw" style="background:linear-gradient(135deg,#04081c,#2b4fd8)"></div><b>Город</b><small>неоновые улицы</small></div>
+    <div class="card" data-theme="gta"><div class="sw" style="background:linear-gradient(135deg,#1c0533,#ff7a1a)"></div><b>GTA VI</b><small>закат Вайс-Сити</small></div>
+    <div class="card" data-theme="smesh"><div class="sw" style="background:linear-gradient(135deg,#9fd4f0,#7cc257)"></div><b>Смешарики</b><small>круглые холмы</small></div>
+    <div class="card" data-theme="gd"><div class="sw" style="background:linear-gradient(135deg,#060114,#7dff00)"></div><b>Geometry Dash</b><small>шипы и неон</small></div>
+  </div>
+
+  <div class="sec">Сложность</div>
+  <div class="grid" id="diffs">
+    <div class="card" data-diff="easy"><div class="sw" style="background:linear-gradient(135deg,#43a047,#a5d6a7)"></div><b>Лёгкий</b><small>сквозные стены</small></div>
+    <div class="card" data-diff="medium"><div class="sw" style="background:linear-gradient(135deg,#f9a825,#fff59d)"></div><b>Средний</b><small>стены — смерть</small></div>
+    <div class="card" data-diff="hard"><div class="sw" style="background:linear-gradient(135deg,#e65100,#ffab91)"></div><b>Тяжёлый</b><small>быстрее и злее</small></div>
+    <div class="card" data-diff="night"><div class="sw" style="background:linear-gradient(135deg,#b71c1c,#ff8a80)"></div><b>Кошмар</b><small>для хардкорщиков</small></div>
+  </div>
+
+  <div class="sec">Уровень старта</div>
+  <div class="levels" id="levels"></div>
+  <div class="record" id="record">Рекорд: 0</div>
+  <button class="play" id="playBtn">Играть</button>
+</div>
+
+<div id="game">
+  <div class="hud">
+    <div class="chip">Очки: <b id="score">0</b></div>
+    <div class="chip">Уровень: <b id="level">1</b></div>
+    <div class="chip">Яблоки: <b id="apples">0</b>/5</div>
+    <div class="chip" id="bonusChip" style="display:none"></div>
+    <button class="chip" id="pauseBtn">⏸</button>
+    <button class="chip" id="menuBtn">Меню</button>
+    <button class="chip" id="soundBtn">🔊</button>
+  </div>
+  <div id="wrap">
+    <canvas id="cv"></canvas>
+    <div class="overlay" id="pauseOv">
+      <div class="ov-title">Пауза</div>
+      <button class="play" id="resumeBtn" style="font-size:16px;padding:10px 34px">Продолжить</button>
+      <button class="ghost" id="toMenuBtn">В меню</button>
+    </div>
+    <div class="overlay" id="overOv">
+      <div class="ov-title">Игра окончена</div>
+      <div id="overStats"></div>
+      <div id="newRec">🏆 НОВЫЙ РЕКОРД!</div>
+      <button class="play" id="againBtn" style="font-size:16px;padding:10px 34px">Ещё раз</button>
+      <button class="ghost" id="toMenuBtn2">В меню</button>
+    </div>
+  </div>
+  <div id="toast"></div>
+  <div class="pad">
+    <span class="blank"></span><button data-dir="up">▲</button><span class="blank"></span>
+    <button data-dir="left">◀</button><button data-dir="down">▼</button><button data-dir="right">▶</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+var THEMES={
+ city:{name:"Город",bg1:"#04081c",bg2:"#101a4a",floor:"#0a1230",grid:"rgba(120,160,255,0.07)",wall:"#2b4fd8",wallEdge:"#7cc4ff",obst:"#3050b0",obstTop:"#8fd0ff",food:"#ff2d6f",golden:"#ffd54a",freezeCol:"#9fd8ff",shieldCol:"#b388ff",snake:"#00e5ff",snakeHead:"#aef4ff"},
+ gta:{name:"GTA VI",bg1:"#1c0533",bg2:"#54104f",floor:"#22093a",grid:"rgba(255,170,80,0.08)",wall:"#7b2ff7",wallEdge:"#ff9ad5",obst:"#5b1fa8",obstTop:"#ff8a3d",food:"#ffcf4a",golden:"#ffe680",freezeCol:"#a8e4ff",shieldCol:"#ff9ad5",snake:"#ff7a1a",snakeHead:"#ffd0a0"},
+ smesh:{name:"Смешарики",bg1:"#a8dcf0",bg2:"#7cc257",floor:"#5ea63f",grid:"rgba(255,255,255,0.18)",wall:"#8a5a2b",wallEdge:"#c98a4b",obst:"#6b4522",obstTop:"#57b83e",food:"#e53935",golden:"#ffd54a",freezeCol:"#a8e4ff",shieldCol:"#7c4dff",snake:"#1b5e20",snakeHead:"#43a047"},
+ gd:{name:"Geometry Dash",bg1:"#060114",bg2:"#1b0850",floor:"#0d0330",grid:"rgba(125,255,0,0.08)",wall:"#3a1a8a",wallEdge:"#7dff00",obst:"#241056",obstTop:"#00e5ff",food:"#ff2d95",golden:"#ffe600",freezeCol:"#9fd8ff",shieldCol:"#ff2d95",snake:"#7dff00",snakeHead:"#d6ff9e"}
+};
+var DIFFS={
+ easy:{name:"Лёгкий",wrap:true,tick:150,obPerLvl:1},
+ medium:{name:"Средний",wrap:false,tick:120,obPerLvl:2},
+ hard:{name:"Тяжёлый",wrap:false,tick:100,obPerLvl:3},
+ night:{name:"Кошмар",wrap:false,tick:82,obPerLvl:5}
+};
+var DIRS={up:{x:0,y:-1},down:{x:0,y:1},left:{x:-1,y:0},right:{x:1,y:0}};
+
+var theme=localStorage.ns_theme||"city";
+var diff=localStorage.ns_diff||"medium";
+if(!THEMES[theme])theme="city";
+if(!DIFFS[diff])diff="medium";
+var startLevel=1;
+var unlocked=Math.min(parseInt(localStorage.ns_lvl||"1",10)||1,5);
+
+var canvas=document.getElementById("cv"),ctx=canvas.getContext("2d");
+var cols=24,rows=24,cell=20;
+var menuEl=document.getElementById("menu"),gameEl=document.getElementById("game");
+var scoreEl=document.getElementById("score"),levelEl=document.getElementById("level"),
+    applesEl=document.getElementById("apples"),bonusChip=document.getElementById("bonusChip"),
+    toastEl=document.getElementById("toast");
+var soundOn=true;
+
+var snake,dir,nextDir,food,golden,freezeItem,shieldItem,shield,obstacles,
+    level,score,applesEaten,grow,freezeUntil,paused,over,playing,stepTimer=null;
+
+document.body.dataset.theme=theme;
+
+function refreshMenu(){
+  document.querySelectorAll("#themes .card").forEach(function(c){c.classList.toggle("active",c.dataset.theme===theme);});
+  document.querySelectorAll("#diffs .card").forEach(function(c){c.classList.toggle("active",c.dataset.diff===diff);});
+  renderLevelButtons();
+  document.getElementById("record").textContent="Рекорд: "+(localStorage.getItem("ns_rec_"+theme+"_"+diff)||0);
+}
+function renderLevelButtons(){
+  var box=document.getElementById("levels");box.innerHTML="";
+  for(var i=1;i<=5;i++){
+    var b=document.createElement("button");
+    b.className="lvl"+(i===startLevel?" active":"")+(i>unlocked?" locked":"");
+    b.textContent="Ур. "+i;
+    (function(n){b.onclick=function(){if(n<=unlocked){startLevel=n;refreshMenu();}};})(i);
+    box.appendChild(b);
+  }
+}
+document.querySelectorAll("#themes .card").forEach(function(c){
+  c.onclick=function(){theme=c.dataset.theme;localStorage.ns_theme=theme;document.body.dataset.theme=theme;refreshMenu();};
+});
+document.querySelectorAll("#diffs .card").forEach(function(c){
+  c.onclick=function(){diff=c.dataset.diff;localStorage.ns_diff=diff;refreshMenu();};
+});
+
+function toast(t){toastEl.textContent=t;toastEl.style.opacity=1;setTimeout(function(){toastEl.style.opacity=0;},1600);}
+
+/* --- звук --- */
+var audio=null;
+function beep(f,d,type,vol){
+  if(!soundOn)return;
+  try{
+    if(!audio)audio=new (window.AudioContext||window.webkitAudioContext)();
+    var o=audio.createOscillator(),g=audio.createGain();
+    o.type=type||"sine";o.frequency.value=f;
+    g.gain.value=vol||0.12;
+    o.connect(g);g.connect(audio.destination);
+    o.start();o.stop(audio.currentTime+(d||0.1));
+  }catch(e){}
+}
+
+/* --- игра --- */
+function sizeCanvas(){
+  var s=Math.min(window.innerWidth*0.92,window.innerHeight*0.58,480);
+  canvas.width=s;canvas.height=s;cell=s/cols;
+}
+function freeCell(){
+  var p,x,y,ok,tries=0;
+  do{p=false;tries++;
+    x=Math.floor(Math.random()*cols);y=Math.floor(Math.random()*rows);
+    ok=true;
+    for(var i=0;i<snake.length;i++)if(snake[i].x===x&&snake[i].y===y)ok=false;
+    for(i=0;i<obstacles.length;i++)if(obstacles[i].x===x&&obstacles[i].y===y)ok=false;
+    if(food&&food.x===x&&food.y===y)ok=false;
+    if(golden&&golden.x===x&&golden.y===y)ok=false;
+    if(freezeItem&&freezeItem.x===x&&freezeItem.y===y)ok=false;
+    if(shieldItem&&shieldItem.x===x&&shieldItem.y===y)ok=false;
+    if(snake.length&&Math.abs(x-snake[0].x)+Math.abs(y-snake[0].y)<4)ok=false;
+    if(tries>200)break;
+  }while(!ok);
+  return {x:x,y:y};
+}
+function addObstacles(n){
+  for(var k=0;k<n;k++){
+    var tries=0;
+    while(tries<200){
+      tries++;
+      var x=Math.floor(Math.random()*cols),y=Math.floor(Math.random()*rows);
+      if(snake.some(function(s){return Math.abs(s.x-x)+Math.abs(s.y-y)<5;}))continue;
+      if(obstacles.some(function(o){return o.x===x&&o.y===y;}))continue;
+      if(food&&food.x===x&&food.y===y)continue;
+      if(golden&&golden.x===x&&golden.y===y)continue;
+      obstacles.push({x:x,y:y});
+      break;
+    }
+  }
+}
+function placeApple(){food=freeCell();}
+function maybeSpawnBonus(){
+  var r=Math.random();
+  if(r<0.30&&!golden){var c=freeCell();golden={x:c.x,y:c.y,until:Date.now()+7000};}
+  else if(r<0.42){var c2=freeCell();freezeItem={x:c2.x,y:c2.y};}
+  else if(r<0.52&&!shield){var c3=freeCell();shieldItem={x:c3.x,y:c3.y};}
+}
+function updateHUD(){
+  scoreEl.textContent=score;
+  levelEl.textContent=level;
+  applesEl.textContent=applesEaten%5;
+  if(Date.now()<freezeUntil){bonusChip.style.display="";bonusChip.innerHTML="❄ Заморозка: <b>"+Math.ceil((freezeUntil-Date.now())/1000)+"</b>с";}
+  else if(shield){bonusChip.style.display="";bonusChip.innerHTML="🛡 Щит активен";}
+  else bonusChip.style.display="none";
+}
+function tickNow(){
+  var t=DIFFS[diff].tick-(level-1)*7;
+  if(Date.now()<freezeUntil)t*=1.8;
+  return Math.max(45,t);
+}
+function startGame(lvl){
+  sizeCanvas();
+  level=lvl;score=0;applesEaten=lvl>1?(lvl-1)*5:0;grow=0;
+  snake=[{x:11,y:12},{x:10,y:12},{x:9,y:12}];
+  dir={x:1,y:0};nextDir={x:1,y:0};
+  obstacles=[];golden=null;freezeItem=null;shieldItem=null;shield=false;freezeUntil=0;
+  addObstacles((lvl-1)*DIFFS[diff].obPerLvl);
+  placeApple();
+  paused=false;over=false;playing=true;
+  menuEl.style.display="none";gameEl.style.display="flex";
+  document.getElementById("pauseOv").classList.remove("show");
+  document.getElementById("overOv").classList.remove("show");
+  updateHUD();
+  toast("Уровень "+lvl+" — поехали!");
+  schedule();
+}
+function schedule(){
+  if(stepTimer)clearTimeout(stepTimer);
+  stepTimer=setTimeout(step,tickNow());
+}
+function step(){
+  if(!playing||paused||over)return;
+  dir=nextDir;
+  var h={x:snake[0].x+dir.x,y:snake[0].y+dir.y};
+  var deadly=false,deadObst=-1;
+  if(h.x<0||h.x>=cols||h.y<0||h.y>=rows){if(DIFFS[diff].wrap){h.x=(h.x+cols)%cols;h.y=(h.y+rows)%rows;}else deadly=true;}
+  if(!deadly)for(var i=0;i<obstacles.length;i++)if(obstacles[i].x===h.x&&obstacles[i].y===h.y){deadly=true;deadObst=i;break;}
+  if(!deadly)for(i=0;i<snake.length-1;i++)if(snake[i].x===h.x&&snake[i].y===h.y){deadly=true;break;}
+
+  if(deadly){
+    if(shield){
+      shield=false;
+      if(deadObst>=0)obstacles.splice(deadObst,1);
+      snake.unshift(h);
+      if(snake.length>3)snake.pop();
+      if(snake.length>3)snake.pop();
+      toast("Щит спас тебя! Хвост укоротился");
+      beep(500,0.15,"square",0.1);
+      updateHUD();schedule();return;
+    }
+    die();return;
+  }
+  snake.unshift(h);
+  if(food&&h.x===food.x&&h.y===food.y){
+    score+=10;applesEaten++;grow++;
+    beep(660,0.08);
+    if(applesEaten%5===0)levelUp();
+    maybeSpawnBonus();
+    placeApple();
+  }
+  if(golden&&h.x===golden.x&&h.y===golden.y){
+    score+=50;grow+=2;golden=null;
+    toast("+50 очков! Золотое яблоко");
+    beep(880,0.15,"triangle",0.14);
+  }
+  if(freezeItem&&h.x===freezeItem.x&&h.y===freezeItem.y){
+    freezeItem=null;freezeUntil=Date.now()+6000;
+    toast("❄ Заморозка! Всё замедлилось");
+    beep(400,0.2,"sine",0.1);
+  }
+  if(shieldItem&&h.x===shieldItem.x&&h.y===shieldItem.y){
+    shieldItem=null;shield=true;
+    toast("🛡 Щит получен — одна ошибка прощается");
+    beep(520,0.2,"triangle",0.12);
+  }
+  if(grow>0)grow--;else snake.pop();
+  if(golden&&Date.now()>golden.until){golden=null;toast("Золотое яблоко растаяло");}
+  updateHUD();
+  schedule();
+}
+function levelUp(){
+  level++;
+  if(level<=5&&level>unlocked){unlocked=level;localStorage.ns_lvl=unlocked;}
+  addObstacles(DIFFS[diff].obPerLvl);
+  toast("Уровень "+level+"! Скорость растёт");
+  beep(760,0.12,"triangle",0.12);
+}
+function die(){
+  over=true;playing=false;
+  if(stepTimer)clearTimeout(stepTimer);
+  beep(140,0.35,"sawtooth",0.16);
+  var key="ns_rec_"+theme+"_"+diff;
+  var best=parseInt(localStorage.getItem(key)||"0",10)||0;
+  var isRec=score>best;
+  if(isRec)localStorage.setItem(key,score);
+  document.getElementById("overStats").innerHTML="Очки: <b>"+score+"</b> · Уровень: <b>"+level+"</b><br>Рекорд этого биома и сложности: <b>"+Math.max(best,score)+"</b>";
+  document.getElementById("newRec").style.display=isRec?"block":"none";
+  document.getElementById("overOv").classList.add("show");
+}
+function pauseToggle(){
+  if(!playing||over)return;
+  paused=!paused;
+  document.getElementById("pauseOv").classList.toggle("show",paused);
+  if(!paused)schedule();else if(stepTimer)clearTimeout(stepTimer);
+}
+function setDir(name){
+  var d=DIRS[name];
+  if(d.x===-dir.x&&d.y===-dir.y)return;
+  nextDir=d;
+}
+
+/* --- отрисовка --- */
+function rr(x,y,w,h,r){
+  ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();
+}
+function render(){
+  var T=THEMES[theme];
+  var g=ctx.createLinearGradient(0,0,canvas.width,canvas.height);
+  g.addColorStop(0,T.bg1);g.addColorStop(1,T.bg2);
+  ctx.fillStyle=g;ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.strokeStyle=T.grid;ctx.lineWidth=1;
+  for(var i=1;i<cols;i++){ctx.beginPath();ctx.moveTo(i*cell,0);ctx.lineTo(i*cell,canvas.height);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(0,i*cell);ctx.lineTo(canvas.width,i*cell);ctx.stroke();}
+
+  for(i=0;i<obstacles.length;i++){
+    var o=obstacles[i],x=o.x*cell,y=o.y*cell;
+    if(theme==="gd"){
+      ctx.fillStyle=T.obst;ctx.beginPath();ctx.moveTo(x+cell*0.5,y);ctx.lineTo(x+cell,y);ctx.lineTo(x+cell*0.5,y+cell*0.8);ctx.closePath();ctx.fill();
+      ctx.fillStyle=T.obstTop;ctx.beginPath();ctx.moveTo(x+cell*0.35,y);ctx.lineTo(x+cell*0.65,y);ctx.lineTo(x+cell*0.5,y+cell*0.4);ctx.closePath();ctx.fill();
+    }else if(theme==="smesh"){
+      ctx.fillStyle=T.obst;ctx.fillRect(x+cell*0.42,y+cell*0.55,cell*0.16,cell*0.45);
+      ctx.fillStyle=T.obstTop;ctx.beginPath();ctx.arc(x+cell*0.5,y+cell*0.38,cell*0.32,0,7);ctx.fill();
+    }else{
+      ctx.fillStyle=T.obst;rr(x+1,y+1,cell-2,cell-2,4);ctx.fill();
+      ctx.fillStyle=T.obstTop;rr(x+3,y+3,cell-6,cell*0.3,3);ctx.fill();
+    }
+  }
+  if(food){
+    ctx.shadowColor=T.food;ctx.shadowBlur=10;
+    ctx.fillStyle=T.food;ctx.beginPath();ctx.arc(food.x*cell+cell/2,food.y*cell+cell/2,cell*0.32,0,7);ctx.fill();
+    ctx.shadowBlur=0;ctx.fillStyle="#7cb342";ctx.fillRect(food.x*cell+cell/2-1,food.y*cell+cell*0.08,2,cell*0.16);
+  }
+  var now=Date.now();
+  if(golden){
+    var pu=1+0.15*Math.sin(now/120);
+    ctx.shadowColor=T.golden;ctx.shadowBlur=16;
+    ctx.fillStyle=T.golden;ctx.beginPath();ctx.arc(golden.x*cell+cell/2,golden.y*cell+cell/2,cell*0.36*pu,0,7);ctx.fill();
+    ctx.shadowBlur=0;
+    ctx.fillStyle="#5d4037";ctx.font=Math.round(cell*0.4)+"px sans-serif";ctx.textAlign="center";
+    ctx.fillText("★",golden.x*cell+cell/2,golden.y*cell+cell*0.72);
+  }
+  if(freezeItem){
+    ctx.strokeStyle=T.freezeCol;ctx.lineWidth=2;ctx.shadowColor=T.freezeCol;ctx.shadowBlur=8;
+    var cx=freezeItem.x*cell+cell/2,cy=freezeItem.y*cell+cell/2,r0=cell*0.3;
+    for(var a=0;a<6;a++){var an=a*Math.PI/3;
+      ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(cx+Math.cos(an)*r0,cy+Math.sin(an)*r0);ctx.stroke();}
+    ctx.shadowBlur=0;
+  }
+  if(shieldItem){
+    ctx.strokeStyle=T.shieldCol;ctx.lineWidth=2;ctx.shadowColor=T.shieldCol;ctx.shadowBlur=10;
+    ctx.beginPath();ctx.arc(shieldItem.x*cell+cell/2,shieldItem.y*cell+cell/2,cell*0.34,0,7);ctx.stroke();
+    ctx.shadowBlur=0;ctx.fillStyle=T.shieldCol;ctx.font=Math.round(cell*0.42)+"px sans-serif";ctx.textAlign="center";
+    ctx.fillText("🛡",shieldItem.x*cell+cell/2,shieldItem.y*cell+cell*0.75);
+  }
+  for(i=snake.length-1;i>=0;i--){
+    var s=snake[i];
+    ctx.shadowColor=T.snake;ctx.shadowBlur=i===0?16:8;
+    ctx.fillStyle=i===0?T.snakeHead:T.snake;
+    rr(s.x*cell+1.5,s.y*cell+1.5,cell-3,cell-3,i===0?6:4);ctx.fill();
+    ctx.shadowBlur=0;
+    if(i===0){
+      ctx.fillStyle="#111";
+      var ex=dir.x,ey=dir.y;
+      var e1x=s.x*cell+cell/2+ex*cell*0.16+(ey===0?0:cell*0.15);
+      var e1y=s.y*cell+cell/2+ey*cell*0.16+(ex===0?0:cell*0.15);
+      var e2x=s.x*cell+cell/2+ex*cell*0.16-(ey===0?0:cell*0.15);
+      var e2y=s.y*cell+cell/2+ey*cell*0.16-(ex===0?0:cell*0.15);
+      ctx.beginPath();ctx.arc(e1x,e1y,cell*0.08,0,7);ctx.fill();
+      ctx.beginPath();ctx.arc(e2x,e2y,cell*0.08,0,7);ctx.fill();
+    }
+  }
+  if(now<freezeUntil){ctx.fillStyle="rgba(140,210,255,0.14)";ctx.fillRect(0,0,canvas.width,canvas.height);}
+}
+(function rloop(){if(gameEl.style.display!=="none"&&snake)render();requestAnimationFrame(rloop);})();
+
+/* --- управление --- */
+document.addEventListener("keydown",function(e){
+  if(gameEl.style.display==="none")return;
+  var m={ArrowUp:"up",ArrowDown:"down",ArrowLeft:"left",ArrowRight:"right",KeyW:"up",KeyS:"down",KeyA:"left",KeyD:"right"};
+  if(m[e.code]){e.preventDefault();if(!paused&&!over)setDir(m[e.code]);}
+  if(e.code==="Space"||e.code==="Escape"){e.preventDefault();pauseToggle();}
+  if(e.code==="Enter"&&over)startGame(startLevel);
+});
+var tS=null;
+canvas.addEventListener("touchstart",function(e){tS={x:e.touches[0].clientX,y:e.touches[0].clientY};e.preventDefault();},{passive:false});
+canvas.addEventListener("touchend",function(e){
+  if(!tS)return;
+  var dx=e.changedTouches[0].clientX-tS.x,dy=e.changedTouches[0].clientY-tS.y;tS=null;
+  if(Math.abs(dx)<24&&Math.abs(dy)<24)return;
+  if(Math.abs(dx)>Math.abs(dy))setDir(dx>0?"right":"left");else setDir(dy>0?"down":"up");
+},{passive:false});
+document.querySelectorAll(".pad button[data-dir]").forEach(function(b){
+  var rep=null;
+  var press=function(e){e.preventDefault();if(!paused&&!over)setDir(b.dataset.dir);};
+  b.addEventListener("pointerdown",function(e){press(e);rep=setInterval(press,180);});
+  ["pointerup","pointerleave","pointercancel"].forEach(function(ev){b.addEventListener(ev,function(){clearInterval(rep);});});
+});
+document.getElementById("pauseBtn").onclick=pauseToggle;
+document.getElementById("resumeBtn").onclick=pauseToggle;
+document.getElementById("soundBtn").onclick=function(){soundOn=!soundOn;this.textContent=soundOn?"🔊":"🔇";};
+document.getElementById("menuBtn").onclick=toMenu;
+document.getElementById("toMenuBtn").onclick=toMenu;
+document.getElementById("toMenuBtn2").onclick=toMenu;
+document.getElementById("againBtn").onclick=function(){startGame(startLevel);};
+document.getElementById("playBtn").onclick=function(){startGame(startLevel);};
+function toMenu(){
+  playing=false;paused=false;over=false;
+  if(stepTimer)clearTimeout(stepTimer);
+  document.getElementById("pauseOv").classList.remove("show");
+  document.getElementById("overOv").classList.remove("show");
+  gameEl.style.display="none";menuEl.style.display="flex";
+  refreshMenu();
+}
+window.addEventListener("resize",function(){if(gameEl.style.display!=="none")sizeCanvas();});
+
+refreshMenu();
+</script>
+</body>
+</html>

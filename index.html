@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Геометри Дэш — неоновый ранкер</title>
+<style>
+  :root{
+    --bg1:#0b1026; --bg2:#181048; --cyan:#22d3ee; --pink:#f472b6;
+    --yellow:#facc15; --green:#4ade80; --panel:rgba(20,24,60,.72); --text:#e8ecff;
+  }
+  *{box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{
+    font-family:"PT Sans", Arial, sans-serif; color:var(--text);
+    background:linear-gradient(160deg, var(--bg1) 0%, var(--bg2) 60%, #0b1026 100%);
+    display:flex; align-items:center; justify-content:center; overflow:hidden;
+  }
+  #app{width:100%; max-width:980px; padding:10px}
+  .screen{display:none}
+  .screen.on{display:block}
+
+  /* ---------- МЕНЮ ---------- */
+  #menu{min-height:96vh; display:none; flex-direction:column; align-items:center; justify-content:center; gap:18px}
+  #menu.on{display:flex}
+  .logo{text-align:center; line-height:1.05; user-select:none}
+  .logo .l1{
+    font-size:clamp(38px,9vw,72px); font-weight:bold; letter-spacing:.06em;
+    color:#fff; text-shadow:0 0 12px var(--cyan), 0 0 34px var(--cyan), 3px 3px 0 #0ea5b7;
+  }
+  .logo .l2{font-size:clamp(15px,3vw,20px); color:var(--pink); letter-spacing:.35em; margin-top:6px;
+    text-shadow:0 0 10px var(--pink)}
+  .subtitle{color:#9fb0e8; font-size:15px; text-align:center; max-width:520px}
+  .levels{display:flex; flex-direction:column; gap:14px; width:100%; max-width:560px}
+  .lvlcard{
+    display:flex; align-items:center; gap:16px; text-align:left; cursor:pointer;
+    background:var(--panel); border:1px solid rgba(120,160,255,.25); border-radius:16px;
+    padding:14px 18px; color:var(--text); backdrop-filter:blur(6px);
+    transition:transform .18s, border-color .18s, box-shadow .18s;
+  }
+  .lvlcard:hover,.lvlcard:focus-visible{transform:translateY(-2px); border-color:var(--cyan);
+    box-shadow:0 0 22px rgba(34,211,238,.35); outline:none}
+  .lvlcard .num{
+    width:52px; height:52px; flex:none; border-radius:14px; display:flex; align-items:center; justify-content:center;
+    font-size:26px; font-weight:bold; color:#06121a;
+  }
+  .lvlcard:nth-child(1) .num{background:linear-gradient(135deg,#22d3ee,#3b82f6); box-shadow:0 0 14px rgba(34,211,238,.5)}
+  .lvlcard:nth-child(2) .num{background:linear-gradient(135deg,#f472b6,#a78bfa); box-shadow:0 0 14px rgba(244,114,182,.5)}
+  .lvlcard:nth-child(3) .num{background:linear-gradient(135deg,#facc15,#fb923c); box-shadow:0 0 14px rgba(250,204,21,.5)}
+  .lvlcard .info{flex:1}
+  .lvlcard .name{font-size:19px; font-weight:bold; margin-bottom:3px}
+  .lvlcard .meta{font-size:13px; color:#9fb0e8; display:flex; gap:12px; flex-wrap:wrap}
+  .lvlcard .stars{color:var(--yellow); letter-spacing:2px}
+  .lvlcard .best{font-size:13px; color:var(--green); font-weight:bold; white-space:nowrap}
+  .hint{color:#7f8ec4; font-size:14px; text-align:center; max-width:560px; line-height:1.5}
+  .hint b{color:var(--cyan)}
+  .keys{display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin-top:4px}
+  .key{border:1px solid rgba(120,160,255,.4); border-radius:8px; padding:4px 10px; font-size:13px; color:#cfd9ff}
+  .corner{
+    position:fixed; top:12px; right:12px; display:flex; gap:8px; z-index:30;
+  }
+  .iconbtn{
+    width:42px; height:42px; border-radius:12px; border:1px solid rgba(120,160,255,.35);
+    background:var(--panel); color:var(--text); cursor:pointer; display:flex; align-items:center; justify-content:center;
+  }
+  .iconbtn:hover{border-color:var(--cyan)}
+  .iconbtn svg{width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round}
+  .iconbtn svg .fill{fill:currentColor; stroke:none}
+
+  /* ---------- ИГРА ---------- */
+  #game{position:relative}
+  #hud{
+    display:flex; align-items:center; gap:12px; margin-bottom:8px;
+    background:var(--panel); border:1px solid rgba(120,160,255,.22); border-radius:14px; padding:8px 12px;
+    backdrop-filter:blur(6px);
+  }
+  #hud .att{font-size:14px; color:#9fb0e8; white-space:nowrap}
+  #hud .att b{color:#fff; font-size:16px}
+  .barwrap{flex:1; min-width:80px}
+  .bar{height:12px; border-radius:8px; background:rgba(255,255,255,.12); overflow:hidden}
+  .bar i{display:block; height:100%; width:0%; border-radius:8px;
+    background:linear-gradient(90deg,var(--green),var(--cyan)); transition:width .12s linear;
+    box-shadow:0 0 10px rgba(74,222,128,.7)}
+  #pct{font-size:14px; font-weight:bold; color:var(--green); min-width:46px; text-align:right}
+  .canvaswrap{position:relative; border-radius:16px; overflow:hidden;
+    border:1px solid rgba(120,160,255,.28); box-shadow:0 0 40px rgba(34,211,238,.12)}
+  canvas{display:block; width:100%; touch-action:none; cursor:pointer}
+  .overlay{
+    position:absolute; inset:0; display:none; align-items:center; justify-content:center; z-index:5;
+    background:rgba(8,10,30,.78); backdrop-filter:blur(5px);
+  }
+  .overlay.on{display:flex}
+  .panel{
+    background:var(--panel); border:1px solid rgba(120,160,255,.3); border-radius:18px;
+    padding:26px 30px; text-align:center; max-width:420px; width:88%;
+    box-shadow:0 0 50px rgba(34,211,238,.18);
+  }
+  .panel h2{font-size:26px; margin-bottom:10px; letter-spacing:.04em}
+  .panel .big{font-size:34px; font-weight:bold; color:var(--green); text-shadow:0 0 14px rgba(74,222,128,.6); margin-bottom:6px}
+  .panel p{color:#9fb0e8; font-size:15px; margin-bottom:16px}
+  .btnrow{display:flex; gap:10px; justify-content:center; flex-wrap:wrap}
+  button.act{
+    padding:11px 20px; border-radius:12px; border:1px solid rgba(120,160,255,.35);
+    background:linear-gradient(135deg, rgba(34,211,238,.16), rgba(59,130,246,.16));
+    color:var(--text); font-size:15px; font-weight:bold; cursor:pointer; font-family:inherit;
+    transition:transform .15s, box-shadow .15s, border-color .15s;
+  }
+  button.act:hover{transform:translateY(-2px); border-color:var(--cyan); box-shadow:0 0 16px rgba(34,211,238,.4)}
+  button.act.primary{background:linear-gradient(135deg,var(--cyan),#3b82f6); color:#06121a; border-color:transparent}
+  button.act.warn{border-color:rgba(244,114,182,.5)}
+  .togglerow{margin-top:14px; display:flex; align-items:center; justify-content:center; gap:10px; font-size:14px; color:#9fb0e8}
+  .switch{position:relative; width:46px; height:24px; flex:none; cursor:pointer}
+  .switch input{opacity:0; width:0; height:0}
+  .slider{position:absolute; inset:0; border-radius:12px; background:rgba(255,255,255,.18); transition:.2s}
+  .slider:before{content:""; position:absolute; width:18px; height:18px; border-radius:50%; top:3px; left:3px; background:#fff; transition:.2s}
+  .switch input:checked + .slider{background:var(--green)}
+  .switch input:checked + .slider:before{transform:translateX(22px)}
+  .newrec{color:var(--yellow); font-weight:bold; font-size:15px; margin-bottom:12px; text-shadow:0 0 10px rgba(250,204,21,.7)}
+  @media (max-width:640px){
+    #hud .att span.hidemob{display:none}
+    .lvlcard{padding:12px 14px}
+    .panel{padding:20px 18px}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="corner">
+    <button class="iconbtn" id="soundBtn" title="Звук" aria-label="Звук">
+      <svg viewBox="0 0 24 24"><path id="spk" d="M11 5 6 9H3v6h3l5 4z" class="fill"/><path class="wv" d="M15.5 8.5a5 5 0 0 1 0 7"/><path class="wv" d="M18 6a8.5 8.5 0 0 1 0 12"/></svg>
+    </button>
+  </div>
+
+  <!-- МЕНЮ -->
+  <div id="menu" class="screen on">
+    <div class="logo">
+      <div class="l1">ГЕОМЕТРИ ДЭШ</div>
+      <div class="l2">NEON RUN</div>
+    </div>
+    <p class="subtitle">Кубик летит сам — твоя задача вовремя прыгать. Собери 100% и не задень шипы!</p>
+    <div class="levels" id="levelList"></div>
+    <div class="hint">
+      <b>Пробел</b>, <b>↑</b>, клик или тап по экрану — прыжок. Держи кнопку — кубик прыгает снова после приземления.
+      Жёлтые площадки на земле подбрасывают высоко сами.
+    </div>
+    <div class="keys">
+      <span class="key">Пробел / ↑ — прыжок</span>
+      <span class="key">Esc / P — пауза</span>
+      <span class="key">Тап — прыжок на телефоне</span>
+    </div>
+  </div>
+
+  <!-- ИГРА -->
+  <div id="game" class="screen">
+    <div id="hud">
+      <div class="att"><span class="hidemob">Попытка </span><b id="attN">1</b></div>
+      <div class="barwrap"><div class="bar"><i id="barFill"></i></div></div>
+      <div id="pct">0%</div>
+      <button class="iconbtn" id="pauseBtn" title="Пауза" aria-label="Пауза" style="width:36px;height:36px">
+        <svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg>
+      </button>
+    </div>
+    <div class="canvaswrap">
+      <canvas id="cv" width="960" height="540"></canvas>
+      <div class="overlay" id="pauseOv">
+        <div class="panel">
+          <h2>Пауза</h2>
+          <p>Прогресс уровня: <b id="pausePct">0%</b></p>
+          <div class="btnrow">
+            <button class="act primary" id="resumeBtn">Продолжить</button>
+            <button class="act warn" id="exitBtn">В меню</button>
+          </div>
+          <div class="togglerow">
+            <label class="switch"><input type="checkbox" id="practiceChk"><span class="slider"></span></label>
+            <span>Режим практики — авто-чекпоинты каждые 4 секунды</span>
+          </div>
+        </div>
+      </div>
+      <div class="overlay" id="winOv">
+        <div class="panel">
+          <div class="big" id="winTitle">УРОВЕНЬ ПРОЙДЕН!</div>
+          <div class="newrec" id="newRec" style="display:none">НОВЫЙ РЕКОРД!</div>
+          <p id="winStats"></p>
+          <div class="btnrow">
+            <button class="act primary" id="nextBtn">Дальше</button>
+            <button class="act" id="againBtn">Заново</button>
+            <button class="act warn" id="menuBtn">Меню</button>
+          </div>
+        </div>
+      </div>
+      <div class="overlay" id="failOv">
+        <div class="panel">
+          <h2>Попытка не удалась</h2>
+          <p id="failStats"></p>
+          <div class="btnrow">
+            <button class="act primary" id="retryBtn">Ещё раз</button>
+            <button class="act warn" id="exitBtn2">В меню</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ==================== ХРАНИЛИЩЕ ==================== */
+function lsGet(k, d){ try{ var v = localStorage.getItem(k); return v===null ? d : JSON.parse(v); }catch(e){ return d; } }
+function lsSet(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+
+/* ==================== ЗВУК ==================== */
+var AC = null, soundOn = lsGet("gd_sound", true);
+function audio(){ if(!AC){ try{ AC = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} } }
+function beep(f, dur, type, vol){
+  if(!soundOn || !AC) return;
+  try{
+    var o = AC.createOscillator(), g = AC.createGain();
+    o.type = type||"square"; o.frequency.value = f;
+    g.gain.setValueAtTime(vol||0.06, AC.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, AC.currentTime + dur);
+    o.connect(g); g.connect(AC.destination);
+    o.start(); o.stop(AC.currentTime + dur);
+  }catch(e){}
+}
+var sfx = {
+  jump: function(){ beep(520, .09, "square", .05); },
+  pad:  function(){ beep(760, .18, "sawtooth", .06); },
+  die:  function(){ beep(180, .3, "sawtooth", .09); beep(90, .4, "square", .07); },
+  win:  function(){ beep(523,.12,"square",.07); setTimeout(function(){beep(659,.12,"square",.07);},120); setTimeout(function(){beep(784,.25,"square",.08);},240); }
+};
+var soundBtn = document.getElementById("soundBtn");
+function drawSoundIcon(){
+  var wv = soundBtn.querySelectorAll(".wv");
+  for(var i=0;i<wv.length;i++) wv[i].style.display = soundOn ? "" : "none";
+}
+soundBtn.addEventListener("click", function(){
+  soundOn = !soundOn; lsSet("gd_sound", soundOn); drawSoundIcon();
+  if(soundOn){ audio(); beep(600,.08); }
+});
+drawSoundIcon();
+
+/* ==================== УРОВНИ ==================== */
+var U = 40, G = 88, JUMP_V = 21.5, PAD_V = 28, CUBE = 0.9;
+function s(x){ return {t:"s", x:x}; }
+function d(x){ return {t:"s", x:x}, {t:"s", x:x+1}; }
+function pair(x){ return [s(x), s(x+1)]; }
+function b(x,h){ return {t:"b", x:x, h:h}; }
+function pad(x){ return {t:"p", x:x}; }
+function flat(list, x, n, gap, step){
+  for(var i=0;i<n;i++) list.push(s(x + i*step));
+  return list;
+}
+
+/* Каждый уровень собран вручную: безопасные интервалы под дальность прыжка */
+var LVLS = [
+ { name:"Стерео безумие", diff:"Лёгкий", stars:2, speed:9, len:300, obj: (function(){
+    var o = [];
+    o = o.concat([s(14), s(24), s(34), s(44)], pair(54), [s(66), s(76)], pair(86), [s(98), s(108)], [b(118,1)], [s(128)], pair(138), [s(150), s(160)], pair(170), [s(182)], [b(192,1), b(193,1)], [s(204)], [pad(214), s(215), s(216), s(217)], [s(228)], pair(238), [s(250), s(260)], pair(270), [s(282)]);
+    return o; })() },
+ { name:"Обратный путь", diff:"Средний", stars:5, speed:10, len:300, obj: (function(){
+    var o = [];
+    o = o.concat([s(14)], pair(24), [b(34,1)], [s(44)], pair(54), [b(64,1), b(65,1)], [s(78)], pair(88), [pad(98), s(99), s(100), s(101)], [s(112)], [b(122,2)], pair(134), [s(146)], pair(156), [b(166,1), b(167,1)], [s(178)], pair(188), [pad(198), s(199), s(200), s(201)], [s(212)], pair(222), [s(234)], [b(244,1)], pair(254), [s(266), s(278)]);
+    return o; })() },
+ { name:"Полярист", diff:"Тяжёлый", stars:8, speed:11, len:300, obj: (function(){
+    var o = [];
+    o = o.concat([s(12)], pair(20), [b(28,1)], [s(38)], pair(46), [b(54,2)], [s(66)], pair(74), [pad(84), s(85), s(86), s(87)], [s(98)], pair(106), [s(116)], [b(124,1), b(125,2)], [s(136)], pair(144), [s(154)], pair(162), [pad(172), s(173), s(174), s(175)], [s(186)], pair(194), [b(204,2)], [s(216)], pair(224), [s(234)], pair(242), [pad(252), s(253), s(254), s(255)], [s(266)], pair(274), [s(286)]);
+    return o; })() }
+];
+LVLS.forEach(function(l){ l.obj.sort(function(a,b){ return a.x - b.x; }); });
+
+/* ==================== ФИЗИКА (общая для игры и автопилота) ==================== */
+function newState(lvl){
+  return { x:0, y:0, vy:0, grounded:true, rot:0, dead:false, win:false,
+           padLock:false, t:0, trail:[] };
+}
+function stepState(st, lvl, dt, jump, events){
+  if(st.dead || st.win) return;
+  var prevY = st.y;
+  st.x += lvl.speed * dt;
+  st.vy -= G * dt;
+  st.y += st.vy * dt;
+  st.t += dt;
+
+  var landed = false;
+  for(var i=0; i<lvl.obj.length; i++){
+    var o = lvl.obj[i];
+    if(o.x > st.x + 2) break;
+    if(o.t === "b"){
+      if(st.x + CUBE > o.x && st.x < o.x + 1){
+        var top = o.h;
+        if(st.vy <= 0 && prevY >= top - 0.3 && st.y <= top){ st.y = top; st.vy = 0; landed = true; }
+        else if(st.y < top - 0.3){ st.dead = true; if(events) events.dead = true; return; }
+      }
+    }
+  }
+  if(st.y <= 0 && st.vy <= 0){ st.y = 0; st.vy = 0; landed = true; }
+  st.grounded = landed;
+
+  /* шипы */
+  var cx1 = st.x + 0.12, cx2 = st.x + CUBE - 0.12, cy1 = st.y, cy2 = st.y + CUBE - 0.12;
+  for(i=0; i<lvl.obj.length; i++){
+    o = lvl.obj[i];
+    if(o.x > cx2) break;
+    if(o.t === "s"){
+      if(o.x + 0.75 > cx1 && o.x + 0.25 < cx2 && 0.75 > cy1 && 0 < cy2){
+        st.dead = true; if(events) events.dead = true; return;
+      }
+    } else if(o.t === "p"){
+      if(st.x + CUBE > o.x && st.x < o.x + 1 && st.y < 0.4 && !st.padLock){
+        st.vy = PAD_V; st.grounded = false; st.padLock = true;
+        if(events) events.pad = true;
+      } else if(!(st.x + CUBE > o.x && st.x < o.x + 1) && st.padLock){
+        st.padLock = false;
+      }
+    }
+  }
+
+  if(jump && st.grounded){
+    st.vy = JUMP_V; st.grounded = false;
+    if(events) events.jump = true;
+  }
+  if(!st.grounded) st.rot += dt * (Math.PI * 2 / 0.5);
+  else st.rot = Math.round(st.rot / (Math.PI/2)) * (Math.PI/2);
+
+  if(st.t % 0.04 < dt) st.trail.push({x:st.x, y:st.y});
+  if(st.trail.length > 22) st.trail.shift();
+
+  if(st.x >= lvl.len){ st.win = true; if(events) events.win = true; }
+}
+
+/* ==================== АВТОПИЛОТ (проверка проходимости) ==================== */
+function simulateBot(lvl){
+  var st = newState(lvl), dt = 1/240, steps = Math.ceil((lvl.len/lvl.speed + 6) / dt);
+  for(var k=0; k<steps; k++){
+    var jump = false;
+    if(st.grounded){
+      var padAhead = false, haz = false;
+      for(var i=0; i<lvl.obj.length; i++){
+        var o = lvl.obj[i];
+        if(o.x > st.x + 3.2) break;
+        if(o.t === "p" && o.x > st.x){ padAhead = true; }
+        if((o.t === "s" || o.t === "b") && o.x + 1 > st.x + CUBE - 0.05 && o.x < st.x + 2.3) haz = true;
+      }
+      if(haz && !padAhead) jump = true;
+    }
+    stepState(st, lvl, dt, jump, null);
+    if(st.dead) return Math.round(st.x / lvl.len * 100);
+    if(st.win) return 100;
+  }
+  return Math.round(st.x / lvl.len * 100);
+}
+
+/* ==================== ИГРА ==================== */
+var cv = document.getElementById("cv"), ctx = cv.getContext("2d");
+var W = 960, H = 540, GROUND_Y = 460, U2 = 40; /* px на юнит */
+var cur = null, st = null, held = false, running = false, paused = false, practice = false;
+var checkpoint = null, lastCp = 0, deaths = 0, particles = [], shakeT = 0;
+var camX = 0, respawnDelay = 0, attempts = 1, failOpen = false, pendingFail = false, failPct = 0;
+
+var menuEl = document.getElementById("menu"), gameEl = document.getElementById("game");
+var attEl = document.getElementById("attN"), barEl = document.getElementById("barFill"), pctEl = document.getElementById("pct");
+var pauseOv = document.getElementById("pauseOv"), winOv = document.getElementById("winOv"), failOv = document.getElementById("failOv");
+
+/* --- меню уровней --- */
+function starRow(n){ var s = ""; for(var i=0;i<10;i++) s += i < n ? "★" : "☆"; return s; }
+(function buildMenu(){
+  var wrap = document.getElementById("levelList");
+  LVLS.forEach(function(l, i){
+    var best = lsGet("gd_best_" + i, 0), won = lsGet("gd_win_" + i, false);
+    var btn = document.createElement("button");
+    btn.className = "lvlcard"; btn.setAttribute("data-level", i);
+    btn.innerHTML =
+      '<span class="num">' + (i+1) + '</span>' +
+      '<span class="info"><span class="name">' + l.name + '</span>' +
+      '<span class="meta"><span class="stars">' + starRow(l.stars) + '</span><span>' + l.diff + '</span></span></span>' +
+      '<span class="best">' + (won ? "Пройден ✓" : (best > 0 ? "Рекорд " + best + "%" : "Не пройден")) + '</span>';
+    btn.addEventListener("click", function(){ startLevel(i); });
+    wrap.appendChild(btn);
+  });
+})();
+
+function show(which){
+  menuEl.classList.toggle("on", which === "menu");
+  gameEl.classList.toggle("on", which === "game");
+}
+
+function startLevel(i){
+  audio();
+  cur = i; practice = false; checkpoint = null; lastCp = 0;
+  document.getElementById("practiceChk").checked = false;
+  attempts = 1; deaths = 0; failOpen = false; pendingFail = false;
+  respawn(true);
+  show("game");
+  hideAll();
+  running = true; paused = false;
+  requestAnimationFrame(loop);
+}
+function respawn(full){
+  st = newState(LVLS[cur]);
+  particles = [];
+  if(!full && practice && checkpoint){
+    st.x = checkpoint.x; st.y = checkpoint.y; lastCp = checkpoint.t;
+  } else { lastCp = 0; }
+  attEl.textContent = attempts;
+  updateHUD();
+}
+function showFail(){
+  failOpen = true;
+  document.getElementById("failStats").textContent =
+    "Прогресс: " + failPct + "% · Попытка: " + attempts;
+  failOv.classList.add("on");
+}
+function hideAll(){ pauseOv.classList.remove("on"); winOv.classList.remove("on"); failOv.classList.remove("on"); }
+
+function updateHUD(){
+  var p = Math.min(100, Math.round(st.x / LVLS[cur].len * 100));
+  barEl.style.width = p + "%"; pctEl.textContent = p + "%";
+}
+function die(){
+  if(st.dead) return;
+  st.dead = true; sfx.die(); shakeT = 0.35;
+  for(var i=0;i<26;i++) particles.push({
+    x: st.x*U2 + 17, y: GROUND_Y - (st.y+0.45)*U2,
+    vx: (Math.random()-0.7)*260, vy: (Math.random()*-260)-40,
+    life: 0.9, c: Math.random() < 0.5 ? "#22d3ee" : "#f472b6"
+  });
+  if(practice && checkpoint){ respawnDelay = 0.7; }
+  else { failPct = Math.round(st.x / LVLS[cur].len * 100); setTimeout(showFail, 550); }
+  if(!practice){
+    var best = lsGet("gd_best_"+cur, 0);
+    var p = Math.round(st.x / LVLS[cur].len * 100);
+    if(p > best) lsSet("gd_best_"+cur, p);
+  }
+  deaths++;
+}
+function doWin(){
+  sfx.win();
+  var first = !lsGet("gd_win_"+cur, false);
+  lsSet("gd_win_"+cur, true);
+  document.getElementById("winStats").textContent =
+    "Попыток: " + attempts + " · Время: " + st.t.toFixed(1) + " с" + (practice ? " · практика" : "");
+  document.getElementById("newRec").style.display = first ? "" : "none";
+  winOv.classList.add("on");
+  running = false;
+  var next = document.getElementById("nextBtn");
+  next.style.display = cur < LVLS.length - 1 ? "" : "none";
+}
+
+/* --- цикл --- */
+var lastTs = 0, acc = 0;
+function loop(ts){
+  if(!running) return;
+  if(!lastTs) lastTs = ts;
+  var dt = Math.min(0.05, (ts - lastTs)/1000); lastTs = ts;
+  if(!paused && !failOpen){
+    acc += dt;
+    var step = 1/240;
+    while(acc >= step){
+      acc -= step;
+      if(respawnDelay > 0){
+        respawnDelay -= step;
+        if(respawnDelay <= 0){
+          if(practice && checkpoint){ attempts++; respawn(false); }
+          else { attempts++; respawn(true); }
+        }
+      } else {
+        var ev = {};
+        stepState(st, LVLS[cur], step, held, ev);
+        if(ev.jump) sfx.jump();
+        if(ev.pad) sfx.pad();
+        if(st.dead) die();
+        if(st.win) doWin();
+        if(practice && st.grounded && st.t - lastCp > 4 && !st.dead && !st.win){
+          checkpoint = {x: st.x, y: st.y, t: st.t};
+          lastCp = st.t;
+        }
+      }
+    }
+    for(var i=particles.length-1; i>=0; i--){
+      var pt = particles[i];
+      pt.x += pt.vx*dt; pt.y += pt.vy*dt; pt.vy += 700*dt; pt.life -= dt;
+      if(pt.life <= 0) particles.splice(i,1);
+    }
+    if(shakeT > 0) shakeT -= dt;
+    updateHUD();
+  }
+  draw();
+  requestAnimationFrame(loop);
+}
+
+/* --- отрисовка --- */
+function draw(){
+  var lvl = LVLS[cur];
+  camX = st.x * U2 - 250;
+  var shx = 0, shy = 0;
+  if(shakeT > 0){ shx = (Math.random()-0.5)*10*shakeT*3; shy = (Math.random()-0.5)*10*shakeT*3; }
+  ctx.save();
+  ctx.translate(shx, shy);
+
+  /* фон */
+  var bg = ctx.createLinearGradient(0,0,0,H);
+  bg.addColorStop(0, "#0b1026"); bg.addColorStop(0.7, "#181048"); bg.addColorStop(1, "#0b1026");
+  ctx.fillStyle = bg; ctx.fillRect(-20, -20, W+40, H+40);
+
+  /* параллакс-квадраты */
+  drawParallax(0.25, 0.10, 90, "rgba(34,211,238,.05)");
+  drawParallax(0.5, 0.14, 60, "rgba(244,114,182,.06)");
+
+  /* земля */
+  ctx.fillStyle = "#101a3d"; ctx.fillRect(0, GROUND_Y, W, H - GROUND_Y);
+  var lineGrad = ctx.createLinearGradient(0, GROUND_Y-3, 0, GROUND_Y+3);
+  lineGrad.addColorStop(0, "rgba(34,211,238,0)"); lineGrad.addColorStop(0.5, "#22d3ee"); lineGrad.addColorStop(1, "rgba(34,211,238,0)");
+  ctx.fillStyle = lineGrad; ctx.fillRect(0, GROUND_Y-2, W, 4);
+  ctx.strokeStyle = "rgba(80,140,255,.15)"; ctx.lineWidth = 1;
+  var gx = -((camX) % U2);
+  for(var gxx = gx; gxx < W; gxx += U2){
+    ctx.beginPath(); ctx.moveTo(gxx, GROUND_Y); ctx.lineTo(gxx - 30, H); ctx.stroke();
+  }
+
+  /* объекты */
+  var from = Math.max(0, Math.floor((camX - 80)/U2)), to = Math.ceil((camX + W + 80)/U2);
+  for(var i=0; i<lvl.obj.length; i++){
+    var o = lvl.obj[i];
+    if(o.x < from - 2 || o.x > to) continue;
+    var px = o.x*U2 - camX;
+    if(o.t === "s"){
+      var base = GROUND_Y;
+      ctx.fillStyle = "#f472b6"; ctx.strokeStyle = "rgba(255,255,255,.85)"; ctx.lineWidth = 2;
+      ctx.shadowColor = "#f472b6"; ctx.shadowBlur = 14;
+      ctx.beginPath();
+      ctx.moveTo(px + 3, base); ctx.lineTo(px + U2/2, base - 34); ctx.lineTo(px + U2 - 3, base);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.shadowBlur = 0;
+    } else if(o.t === "b"){
+      var hpx = o.h * U2, ty = GROUND_Y - hpx;
+      ctx.fillStyle = "#153e63"; ctx.shadowColor = "#22d3ee"; ctx.shadowBlur = 12;
+      ctx.fillRect(px, ty, U2, hpx); ctx.shadowBlur = 0;
+      ctx.strokeStyle = "#22d3ee"; ctx.lineWidth = 2; ctx.strokeRect(px+1, ty+1, U2-2, hpx-2);
+      ctx.fillStyle = "rgba(120,220,255,.9)"; ctx.fillRect(px, ty, U2, 5);
+      ctx.strokeStyle = "rgba(120,220,255,.18)";
+      for(var yy = ty+U2; yy < GROUND_Y; yy += U2){
+        ctx.beginPath(); ctx.moveTo(px, yy); ctx.lineTo(px+U2, yy); ctx.stroke();
+      }
+    } else if(o.t === "p"){
+      ctx.fillStyle = "#facc15"; ctx.shadowColor = "#facc15"; ctx.shadowBlur = 16;
+      ctx.beginPath();
+      ctx.roundRect ? ctx.roundRect(px+2, GROUND_Y-10, U2-4, 10, 5) : ctx.rect(px+2, GROUND_Y-10, U2-4, 10);
+      ctx.fill(); ctx.shadowBlur = 0;
+      ctx.fillStyle = "#7c5c00";
+      ctx.beginPath(); ctx.moveTo(px+U2/2-6, GROUND_Y-8); ctx.lineTo(px+U2/2+6, GROUND_Y-8); ctx.lineTo(px+U2/2, GROUND_Y-16); ctx.closePath(); ctx.fill();
+    }
+  }
+
+  /* финиш */
+  var fx = lvl.len*U2 - camX;
+  if(fx < W + 60){
+    ctx.strokeStyle = "#4ade80"; ctx.lineWidth = 4; ctx.shadowColor = "#4ade80"; ctx.shadowBlur = 20;
+    ctx.beginPath(); ctx.moveTo(fx, GROUND_Y); ctx.lineTo(fx, GROUND_Y - 190); ctx.stroke();
+    ctx.fillStyle = "rgba(74,222,128,.25)"; ctx.shadowBlur = 0;
+    ctx.fillRect(fx - 6, GROUND_Y - 190, 12, 190);
+    ctx.fillStyle = "#4ade80"; ctx.font = "bold 20px 'PT Sans', Arial";
+    ctx.fillText("ФИНИШ", fx + 10, GROUND_Y - 175);
+  }
+
+  /* чекпоинт практики */
+  if(practice && checkpoint){
+    var cxp = checkpoint.x*U2 - camX;
+    ctx.fillStyle = "rgba(74,222,128,.8)";
+    ctx.beginPath(); ctx.moveTo(cxp, GROUND_Y); ctx.lineTo(cxp+10, GROUND_Y-22); ctx.lineTo(cxp-10, GROUND_Y-22); ctx.closePath(); ctx.fill();
+  }
+
+  /* след */
+  for(i=0; i<st.trail.length; i++){
+    var tr = st.trail[i], a = i / st.trail.length * 0.35;
+    ctx.fillStyle = "rgba(34,211,238," + a.toFixed(3) + ")";
+    var tsz = 8 + i*0.6;
+    ctx.fillRect(tr.x*U2 - camX + 17 - tsz/2, GROUND_Y - (tr.y+0.45)*U2 - tsz/2, tsz, tsz);
+  }
+
+  /* кубик */
+  if(!st.dead){
+    var cx2 = st.x*U2 - camX, cy2 = GROUND_Y - (st.y + CUBE)*U2, sz = CUBE*U2;
+    ctx.save();
+    ctx.translate(cx2 + sz/2, cy2 + sz/2);
+    ctx.rotate(-st.rot);
+    ctx.shadowColor = "#22d3ee"; ctx.shadowBlur = 18;
+    ctx.fillStyle = "#22d3ee";
+    roundRectP(-sz/2, -sz/2, sz, sz, 6); ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "#06121a";
+    ctx.fillRect(-sz*0.28, -sz*0.22, sz*0.16, sz*0.2);
+    ctx.fillRect(sz*0.12, -sz*0.22, sz*0.16, sz*0.2);
+    ctx.fillRect(-sz*0.22, sz*0.14, sz*0.44, sz*0.1);
+    ctx.restore();
+  }
+
+  /* частицы */
+  for(i=0; i<particles.length; i++){
+    var p = particles[i];
+    ctx.globalAlpha = Math.max(0, p.life);
+    ctx.fillStyle = p.c;
+    ctx.fillRect(p.x - 5, p.y - 5, 10, 10);
+  }
+  ctx.globalAlpha = 1;
+
+  /* надпись попытки */
+  if(st.x < 9){
+    var ax = st.x*U2 - camX + 60;
+    ctx.fillStyle = "rgba(255,255,255,.9)"; ctx.font = "bold 22px 'PT Sans', Arial";
+    ctx.fillText("Попытка " + attempts, ax, GROUND_Y - 120);
+  }
+  ctx.restore();
+}
+function roundRectP(x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r, y);
+  ctx.arcTo(x+w, y, x+w, y+h, r); ctx.arcTo(x+w, y+h, x, y+h, r);
+  ctx.arcTo(x, y+h, x, y, r); ctx.arcTo(x, y, x+w, y, r);
+  ctx.closePath();
+}
+function drawParallax(k, alpha, size, color){
+  ctx.save();
+  var off = (camX * k) % (size*2);
+  ctx.fillStyle = color;
+  for(var x = -off; x < W + size*2; x += size*2){
+    ctx.fillRect(x, 80, size, size);
+    ctx.fillRect(x + size, 230, size*0.7, size*0.7);
+  }
+  ctx.restore();
+}
+
+/* --- пауза / оверлеи --- */
+function setPaused(p){
+  paused = p;
+  document.getElementById("pausePct").textContent = Math.round(st.x / LVLS[cur].len * 100) + "%";
+  pauseOv.classList.toggle("on", p);
+}
+document.getElementById("pauseBtn").addEventListener("click", function(){ if(running) setPaused(!paused); });
+document.getElementById("resumeBtn").addEventListener("click", function(){ setPaused(false); });
+function exitToMenu(){
+  running = false; paused = false; failOpen = false; pendingFail = false; hideAll(); show("menu"); rebuildMenuBests();
+}
+document.getElementById("exitBtn").addEventListener("click", exitToMenu);
+document.getElementById("exitBtn2").addEventListener("click", exitToMenu);
+document.getElementById("menuBtn").addEventListener("click", exitToMenu);
+document.getElementById("retryBtn").addEventListener("click", function(){ failOpen = false; pendingFail = false; hideAll(); attempts++; respawn(true); running = true; paused = false; requestAnimationFrame(loop); });
+document.getElementById("againBtn").addEventListener("click", function(){ hideAll(); startLevel(cur); });
+document.getElementById("nextBtn").addEventListener("click", function(){ if(cur < LVLS.length-1) startLevel(cur+1); else exitToMenu(); });
+document.getElementById("practiceChk").addEventListener("change", function(e){
+  practice = e.target.checked;
+  checkpoint = null; lastCp = 0;
+  if(!practice){ attempts++; respawn(true); }
+});
+function rebuildMenuBests(){
+  document.querySelectorAll(".lvlcard").forEach(function(c, i){
+    var best = lsGet("gd_best_"+i, 0), won = lsGet("gd_win_"+i, false);
+    c.querySelector(".best").textContent = won ? "Пройден ✓" : (best > 0 ? "Рекорд " + best + "%" : "Не пройден");
+  });
+}
+
+/* --- управление --- */
+function press(){ held = true; audio(); if(AC && AC.state === "suspended") AC.resume(); }
+function release(){ held = false; }
+cv.addEventListener("pointerdown", function(e){ e.preventDefault(); press(); });
+window.addEventListener("pointerup", release);
+window.addEventListener("pointercancel", release);
+cv.addEventListener("contextmenu", function(e){ e.preventDefault(); });
+window.addEventListener("keydown", function(e){
+  if(e.repeat) return;
+  if(e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW"){ e.preventDefault(); press(); }
+  if(e.code === "Escape" || e.code === "KeyP"){ if(running && !st.win) setPaused(!paused); }
+});
+window.addEventListener("keyup", function(e){
+  if(e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW") release();
+});
+
+/* ==================== ТЕСТОВЫЙ ХУК ==================== */
+window.__botTest = function(){
+  var r = [];
+  for(var i=0;i<LVLS.length;i++) r.push({level: i+1, name: LVLS[i].name, percent: simulateBot(LVLS[i])});
+  return r;
+};
+</script>
+</body>
+</html>
